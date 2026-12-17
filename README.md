@@ -21,7 +21,7 @@ npm test           # 运行单元测试（vitest）
 - **起点评估（首次进入）**：5 题基线问卷 + 可选试弹录音自评；决定 TAB 识谱引导是否出现，并记录为「起点记录」。
 - **今日计划**：15 / 30 / 45 分钟三档时长（默认 30）。计划按「热身 → 技术专项 → 应用 / 曲目 → 节奏 · 耳训 → 放松」排序；奇偶日轮换热身与节奏 / 耳训内容；已掌握的内容自动被下一项替换；曲目按 1 / 2 / 4 / 7 / 15 天间隔复习。页首「今日怎么练」方法条一键进入方法页。
 - **方法（科学练法）**：5 步练习闭环、6 条核心原则（为什么有效 + 在 App 里怎么用）、15/30/45 分钟时间分配表、6 组常见误区 → 正确做法。
-- **练习页**：逐项练习，含目标、动作要点、常见错误、达标标准、**本项练法（按练习类型给出可执行步骤）**、六线谱 TAB（SVG 渲染，含弦名、品位、符干符尾、下拨/上拨箭头、小节号；**整段 / A 段 / B 段分段循环**）、本项计时、节拍器（默认自动开启，4 拍预备拍、click / 木鱼音色、**「慢练 N（约 75%）」「回到档位 N」快捷按钮**）、自评（干净 / 稳定 / 放松）、BPM 阶梯与连击、录音自检。
+- **练习页**：逐项练习，含目标、动作要点、常见错误、达标标准、**本项练法（按练习类型给出可执行步骤）**、六线谱 TAB（SVG 渲染，含弦名、品位、符干符尾、下拨/上拨箭头、小节号；**整页多行自动折行，完整谱面一次显示，不再有横向滑动窗口**）、本项计时、节拍器（默认自动开启，4 拍预备拍、click / 木鱼音色、**「慢练 N（约 75%）」「回到档位 N」快捷按钮**）、自评（干净 / 稳定 / 放松）、BPM 阶梯与连击、录音自检。
   - 阶梯规则：在当前档位连续 3 次「干净」进阶/掌握；「本次未通过」清零连击、档位不变；节拍器高于当前档位时不计数（慢练不计入干净次数）。
   - 耳训：每组 10 题，答对 8 题及以上掌握。
   - 听力设备不可用或权限被拒时只做行内中文提示，不阻断练习。
@@ -47,7 +47,7 @@ npm test           # 运行单元测试（vitest）
 src/
   data/        exercises.ts（38 个练习与 TAB 构建）、curriculum.ts（课程顺序与解锁）、labels.ts
   lib/         plan.ts（计划生成）、progression.ts（BPM 阶梯与慢练速度）、repetition.ts（间隔复习）、
-               date.ts / format.ts / audio.ts / metronome.ts / recorder.ts / earAudio.ts / storage.ts / toast.ts
+               tabLayout.ts（TAB 整页多行排版）、date.ts / format.ts / audio.ts / metronome.ts / recorder.ts / earAudio.ts / storage.ts / toast.ts
   components/  TabView、Metronome、EarGame、Recorder、AudioList、BPMChart、ExerciseCard、SessionItem、Layout 等
   pages/       Onboarding、Today、Method（方法页）、Session、Progress、Library、Settings
   store.ts     zustand 持久化（localStorage key：gitar-practice:v1）
@@ -59,7 +59,7 @@ public/.nojekyll           GitHub Pages 部署用
 
 ## 测试
 
-`npm test` 覆盖计划生成与时长分配、BPM 阶梯进阶与慢练速度、间隔复习与连续天数、课程数据完整性（38 个练习的 TAB 小节时值与解锁顺序、针对性曲目标签）以及日志摘要与录音报错文案，共 5 个测试文件 100+ 项。
+`npm test` 覆盖计划生成与时长分配、BPM 阶梯进阶与慢练速度、间隔复习与连续天数、课程数据完整性（38 个练习的 TAB 小节时值与解锁顺序、针对性曲目标签）、TAB 整页折行排版（不超出容器宽度、A/B 分段）以及日志摘要与录音报错文案，共 6 个测试文件 109 项。
 
 ## 部署到 GitHub Pages（多终端访问）
 

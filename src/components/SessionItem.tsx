@@ -296,7 +296,7 @@ export default function SessionItem({ exercise, date, minutes, isLast, settings,
               {(!canSplit || section === 'all') &&
                 (canSplit
                   ? '分段循环：先练 A 段，再练 B 段，最后整段连起来。'
-                  : '横向滑动查看完整谱面。')}
+                  : '整段谱面已完整显示，无需横向滑动。')}
               <span className="tab-tip-legend"> ↓ 下拨 / ↑ 上拨</span>
             </p>
             <TabView score={exercise.tab} section={section} ariaLabel={`${exercise.id} ${exercise.title} 六线谱`} />

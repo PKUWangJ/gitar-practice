@@ -1,14 +1,17 @@
-import { TabEvent, TabMeasure, TabScore } from '../types';
-
-export const TAB_TOP_PAD = 52;
-export const TAB_STRING_AREA = 80;
-export const TAB_BOTTOM_PAD = 46;
-export const TAB_HEIGHT = TAB_TOP_PAD + TAB_STRING_AREA + TAB_BOTTOM_PAD; // 178
+import { useLayoutEffect, useRef, useState } from 'react';
+import { TabEvent, TabScore } from '../types';
+import {
+  layoutTab,
+  TAB_HEIGHT,
+  TAB_LABEL_W,
+  TAB_PAD_LEFT,
+  TAB_ROW_GAP,
+  TAB_STRING_AREA,
+  TAB_TOP_PAD,
+  TabSection,
+} from '../lib/tabLayout';
 
 const STRING_GAP = TAB_STRING_AREA / 5; // 16
-const PAD_LEFT = 12;
-const MIN_UNIT = 56;
-const LABEL_W = 22;
 const STEM_LEN = 28;
 
 const STRING_LABELS_TOP_DOWN = ['e', 'B', 'G', 'D', 'A', 'E'];
@@ -41,16 +44,8 @@ function fmt(n: number): string {
 
 interface Props {
   score: TabScore;
-  section?: 'all' | 'A' | 'B';
+  section?: TabSection;
   ariaLabel?: string;
-}
-
-interface Placed {
-  measure: TabMeasure;
-  absIndex: number;
-  x0: number;
-  width: number;
-  unit: number;
 }
 
 /**
@@ -58,107 +53,123 @@ interface Placed {
  * 低音弦在下，左侧弦名 E A D G B e；品数字号 15 + 白色遮罩；
  * 符干从最高音弦上方 28px；八分 1 旗 / 十六分 2 旗；三连音 1 旗并在拍首标 "3"；
  * 附点画 dot；拨片方向 ↓↑ 画在最底弦下方 22px；和弦标注在 y=15；每 4 小节在底部标小节号。
+ *
+ * 排版：按容器宽度自动折成多行系统，整张谱用一个 SVG 完整展示（整页可见），不出现内部横向滚动条。
  */
 export default function TabView({ score, section = 'all', ariaLabel }: Props) {
-  const total = score.measures.length;
-  const cut = Math.ceil(total / 2);
-  const picked = score.measures
-    .map((m, i) => ({ m, absIndex: i }))
-    .filter(({ absIndex }) => section === 'all' || (section === 'A' ? absIndex < cut : absIndex >= cut));
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
 
-  if (picked.length === 0) return null;
+  useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.max(0, Math.floor(el.clientWidth));
+      setWidth((prev) => (prev === next ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  const placed: Placed[] = [];
-  let cursor = 0;
-  for (const { m, absIndex } of picked) {
-    const unit = Math.max(MIN_UNIT, (m.events.length * 24) / m.beats);
-    // 小节宽 = 12（左内边距） + beats * unit + 14（右侧留白）
-    const w = PAD_LEFT + m.beats * unit + 14;
-    placed.push({ measure: m, absIndex, x0: cursor, width: w, unit });
-    cursor += w;
-  }
-  const totalWidth = cursor + LABEL_W;
+  const layout = layoutTab(score, section, width);
+  if (!layout) return null;
+
+  const { rows, maxRowWidth, height, renderWidth, renderHeight } = layout;
 
   return (
-    <div className="tab-scroll" role="region" aria-label={ariaLabel ?? '六线谱'} tabIndex={0}>
+    <div className="tab-sheet" ref={hostRef}>
       <svg
         className="tab-svg"
-        viewBox={`0 0 ${fmt(totalWidth)} ${TAB_HEIGHT}`}
-        width={Math.round(totalWidth)}
-        height={TAB_HEIGHT}
+        viewBox={`0 0 ${fmt(maxRowWidth)} ${fmt(height)}`}
+        width={renderWidth}
+        height={renderHeight}
         role="img"
         aria-label={ariaLabel ?? '吉他六线谱'}
       >
-        {/* 左侧弦名：从上到下 e B G D A E */}
-        {STRING_LABELS_TOP_DOWN.map((name, idx) => {
-          const i = 5 - idx;
-          return (
-            <text
-              key={name + idx}
-              x={LABEL_W - 8}
-              y={stringY(i) + 4}
-              textAnchor="middle"
-              className="tab-stringname"
-            >
-              {name}
-            </text>
-          );
-        })}
+        {rows.map((row, ri) => (
+          <g
+            key={ri}
+            className="tab-row"
+            transform={`translate(0, ${fmt(ri * (TAB_HEIGHT + TAB_ROW_GAP))})`}
+          >
+            {/* 每行左侧弦名：从上到下 e B G D A E */}
+            {STRING_LABELS_TOP_DOWN.map((name, idx) => {
+              const i = 5 - idx;
+              return (
+                <text
+                  key={name + idx}
+                  x={TAB_LABEL_W - 8}
+                  y={stringY(i) + 4}
+                  textAnchor="middle"
+                  className="tab-stringname"
+                >
+                  {name}
+                </text>
+              );
+            })}
 
-        <g transform={`translate(${LABEL_W}, 0)`}>
-          {/* 六根弦线 + 小节线 + 小节号 */}
-          {placed.map((p) => {
-            const endX = p.x0 + p.width;
-            const showNum = p.absIndex % 4 === 0;
-            return (
-              <g key={p.absIndex}>
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <line
-                    key={i}
-                    x1={p.x0}
-                    x2={endX}
-                    y1={stringY(i)}
-                    y2={stringY(i)}
-                    className="tab-string"
-                  />
-                ))}
-                <line
-                  x1={p.x0}
-                  x2={p.x0}
-                  y1={stringY(5) - 6}
-                  y2={stringY(0) + 6}
-                  className="tab-bar"
-                />
-                <line
-                  x1={endX}
-                  x2={endX}
-                  y1={stringY(5) - 6}
-                  y2={stringY(0) + 6}
-                  className="tab-bar"
-                />
-                {showNum && (
-                  <text x={p.x0 + 3} y={TAB_HEIGHT - 6} className="tab-measurenum" textAnchor="start">
-                    {p.absIndex + 1}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+            <g transform={`translate(${TAB_LABEL_W}, 0)`}>
+              {/* 六根弦线 + 小节线 + 小节号 */}
+              {row.measures.map((p) => {
+                const endX = p.x0 + p.width;
+                const showNum = p.absIndex % 4 === 0;
+                return (
+                  <g key={p.absIndex}>
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <line
+                        key={i}
+                        x1={p.x0}
+                        x2={endX}
+                        y1={stringY(i)}
+                        y2={stringY(i)}
+                        className="tab-string"
+                      />
+                    ))}
+                    <line
+                      x1={p.x0}
+                      x2={p.x0}
+                      y1={stringY(5) - 6}
+                      y2={stringY(0) + 6}
+                      className="tab-bar"
+                    />
+                    <line
+                      x1={endX}
+                      x2={endX}
+                      y1={stringY(5) - 6}
+                      y2={stringY(0) + 6}
+                      className="tab-bar"
+                    />
+                    {showNum && (
+                      <text x={p.x0 + 3} y={TAB_HEIGHT - 6} className="tab-measurenum" textAnchor="start">
+                        {p.absIndex + 1}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
 
-          {/* 音符 */}
-          {placed.map((p) =>
-            p.measure.events.map((e, ei) => (
-              <EventGlyph key={`${p.absIndex}-${ei}`} event={e} x0={p.x0} unit={p.unit} />
-            )),
-          )}
-        </g>
+              {/* 音符 */}
+              {row.measures.map((p) =>
+                p.measure.events.map((e, ei) => (
+                  <EventGlyph key={`${p.absIndex}-${ei}`} event={e} x0={p.x0} unit={p.unit} />
+                )),
+              )}
+            </g>
+          </g>
+        ))}
       </svg>
     </div>
   );
 }
 
 function EventGlyph({ event, x0, unit }: { event: TabEvent; x0: number; unit: number }) {
-  const x = x0 + PAD_LEFT + event.t * unit + 4;
+  const x = x0 + TAB_PAD_LEFT + event.t * unit + 4;
   const played = event.frets
     .map((f, i) => ({ f, i }))
     .filter((n): n is { f: number; i: number } => n.f !== null);

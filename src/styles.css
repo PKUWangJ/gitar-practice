@@ -817,16 +817,20 @@ button {
   padding: 14px 16px 12px;
 }
 
-.tab-scroll {
-  overflow-x: auto;
+.tab-sheet {
+  width: 100%;
   padding: 4px 0 2px;
-  border-radius: 8px;
 }
 
 .tab-svg {
   display: block;
-  max-width: none;
+  max-width: 100%;
+  height: auto;
   user-select: none;
+}
+
+.lib-body .tab-mask {
+  fill: var(--surface-3);
 }
 
 .tab-string {
